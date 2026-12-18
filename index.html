@@ -3,65 +3,217 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Video split</title>
+  <title>Split Video Viewer</title>
   <style>
+    :root {
+      --bg: #000;
+      --line: #3a3a3a;
+      --bar: #0d0d0d;
+      --text: #e8e8e8;
+      --muted: #8a8a8a;
+      --accent: #ff3d3d;
+    }
+    * { box-sizing: border-box; }
     html, body {
-      margin: 0;
-      height: 100%;
-      background: #000;
+      margin: 0; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
     }
+    .app { display: flex; flex-direction: column; height: 100%; }
 
-    .split {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
+    /* top toolbar */
+    .toolbar {
+      display: flex; align-items: center; gap: 12px;
+      padding: 8px 12px; background: var(--bar);
+      border-bottom: 1px solid var(--line);
     }
+    .toolbar h1 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: .04em; }
+    .spacer { flex: 1; }
+    .hint { color: var(--muted); font-size: 12px; }
 
-    .pane {
-      flex: 1 1 0;
-      min-height: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 12px;
-      box-sizing: border-box;
+    button {
+      background: #1a1a1a; color: var(--text);
+      border: 1px solid var(--line); border-radius: 6px;
+      padding: 6px 12px; font: inherit; cursor: pointer;
     }
+    button:hover { background: #262626; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover { filter: brightness(1.1); }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-    /* the thin dividing line */
-    .divider {
-      flex: 0 0 1px;
-      background: #444;
+    /* split area */
+    .split { flex: 1; display: flex; min-height: 0; }
+    .split[data-layout="h"] { flex-direction: column; } /* horizontal dividing line, windows stacked */
+    .split[data-layout="v"] { flex-direction: row; }    /* vertical dividing line, windows side by side */
+
+    .pane { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+    .divider { flex: 0 0 1px; background: var(--line); }
+
+    .pane-bar { display: flex; gap: 6px; padding: 6px; background: var(--bar); }
+    .pane-bar input {
+      flex: 1; min-width: 0;
+      background: #141414; color: var(--text);
+      border: 1px solid var(--line); border-radius: 6px;
+      padding: 6px 10px; font: inherit;
     }
+    .pane-bar input::placeholder { color: #666; }
 
-    .pane iframe {
-      height: 100%;
-      aspect-ratio: 16 / 9;
-      max-width: 100%;
-      max-height: 100%;
-      border: 0;
-      background: #000;
+    .stage { position: relative; flex: 1; min-height: 0; background: #000; }
+    .stage iframe, .stage video {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      border: 0; background: #000; object-fit: contain;
+    }
+    .msg {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      padding: 24px; text-align: center; color: var(--muted); line-height: 1.5;
+    }
+    .msg.error { color: #ff8a8a; }
+
+    @media (max-width: 600px) {
+      .hint { display: none; }
     }
   </style>
 </head>
 <body>
-  <main class="split">
-    <section class="pane">
-      <iframe
-        src="https://www.youtube.com/embed/_rJ4EYbWpT4"
-        title="YouTube video 1"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-        allowfullscreen></iframe>
-    </section>
+  <div class="app">
+    <header class="toolbar">
+      <h1>SPLIT VIDEO</h1>
+      <span class="hint">Paste a YouTube or HLS (.m3u8) link into either window</span>
+      <span class="spacer"></span>
+      <button id="toggle" title="Switch layout (L)"></button>
+    </header>
 
-    <div class="divider" role="separator"></div>
+    <main class="split" id="split" data-layout="h">
+      <section class="pane" data-i="0">
+        <div class="pane-bar">
+          <input type="text" placeholder="YouTube or .m3u8 link" aria-label="Link for window 1"
+                 value="">
+          <button class="primary">Load</button>
+          <button class="clear">Clear</button>
+        </div>
+        <div class="stage"></div>
+      </section>
 
-    <section class="pane">
-      <iframe
-        src="https://www.youtube.com/embed/a3t3d2wa9EY"
-        title="YouTube video 2"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-        allowfullscreen></iframe>
-    </section>
-  </main>
+      <div class="divider" role="separator"></div>
+
+      <section class="pane" data-i="1">
+        <div class="pane-bar">
+          <input type="text" placeholder="YouTube or .m3u8 link" aria-label="Link for window 2"
+                 value="">
+          <button class="primary">Load</button>
+          <button class="clear">Clear</button>
+        </div>
+        <div class="stage"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+  <script>
+    const split = document.getElementById('split');
+    const toggle = document.getElementById('toggle');
+    const panes = [...document.querySelectorAll('.pane')];
+    const players = [null, null]; // hls.js instances
+
+    /* ---------- layout toggle ---------- */
+    function setLayout(l) {
+      split.dataset.layout = l;
+      toggle.textContent = l === 'h' ? '⬍ Horizontal split' : '⬌ Vertical split';
+      try { localStorage.setItem('sv-layout', l); } catch (e) {}
+    }
+    toggle.addEventListener('click', () => setLayout(split.dataset.layout === 'h' ? 'v' : 'h'));
+    document.addEventListener('keydown', e => {
+      if (e.key.toLowerCase() === 'l' && !/input/i.test(document.activeElement.tagName)) toggle.click();
+    });
+    let saved = null;
+    try { saved = localStorage.getItem('sv-layout'); } catch (e) {}
+    setLayout(saved === 'v' ? 'v' : 'h');
+
+    /* ---------- link parsing ---------- */
+    function parseLink(raw) {
+      const url = raw.trim();
+      if (!url) return null;
+      const yt = url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/);
+      if (yt) return { type: 'youtube', id: yt[1] };
+      if (/^[\w-]{11}$/.test(url)) return { type: 'youtube', id: url };
+      if (/^https?:\/\/.+\.m3u8(\?.*)?$/i.test(url) || /^https?:\/\/.+m3u8/i.test(url)) return { type: 'hls', url };
+      return { type: 'unknown' };
+    }
+
+    /* ---------- loading ---------- */
+    function showMsg(stage, text, isError) {
+      stage.innerHTML = '';
+      const d = document.createElement('div');
+      d.className = 'msg' + (isError ? ' error' : '');
+      d.textContent = text;
+      stage.appendChild(d);
+    }
+
+    function clearPane(i) {
+      if (players[i]) { players[i].destroy(); players[i] = null; }
+      const stage = panes[i].querySelector('.stage');
+      stage.innerHTML = '';
+    }
+
+    function load(i) {
+      const pane = panes[i];
+      const stage = pane.querySelector('.stage');
+      const input = pane.querySelector('input');
+      clearPane(i);
+
+      const link = parseLink(input.value);
+      if (!link) { showMsg(stage, 'Paste a link above to start.'); return; }
+
+      if (link.type === 'youtube') {
+        const f = document.createElement('iframe');
+        f.src = 'https://www.youtube.com/embed/' + link.id + '?rel=0';
+        f.title = 'YouTube video';
+        f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+        f.referrerPolicy = 'strict-origin-when-cross-origin';
+        f.allowFullscreen = true;
+        stage.appendChild(f);
+        return;
+      }
+
+      if (link.type === 'hls') {
+        const v = document.createElement('video');
+        v.controls = true; v.autoplay = true; v.muted = true; v.playsInline = true;
+        stage.appendChild(v);
+
+        if (window.Hls && Hls.isSupported()) {
+          const hls = new Hls();
+          players[i] = hls;
+          hls.on(Hls.Events.ERROR, (_, data) => {
+            if (data.fatal) {
+              clearPane(i);
+              showMsg(stage, 'Could not play this stream (' + data.details + '). It may be offline or block cross-origin (CORS) access.', true);
+            }
+          });
+          hls.loadSource(link.url);
+          hls.attachMedia(v);
+        } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
+          v.src = link.url; // Safari plays HLS natively
+        } else {
+          showMsg(stage, 'HLS playback is not supported in this browser.', true);
+        }
+        return;
+      }
+
+      showMsg(stage, 'That link is not recognised. Use a YouTube link or a direct .m3u8 URL.', true);
+    }
+
+    panes.forEach((pane, i) => {
+      const input = pane.querySelector('input');
+      pane.querySelector('.primary').addEventListener('click', () => load(i));
+      pane.querySelector('.clear').addEventListener('click', () => { input.value = ''; load(i); });
+      input.addEventListener('keydown', e => { if (e.key === 'Enter') load(i); });
+      load(i);
+    });
+
+    if (location.protocol === 'file:') {
+      console.info('Tip: YouTube may show Error 153 on file:// pages. Serve over http (python3 -m http.server).');
+    }
+  </script>
 </body>
 </html>
