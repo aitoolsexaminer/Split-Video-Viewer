@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Video split</title>
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #000;
+    }
+
+    .split {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    .pane {
+      flex: 1 1 0;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      box-sizing: border-box;
+    }
+
+    /* the thin dividing line */
+    .divider {
+      flex: 0 0 1px;
+      background: #444;
+    }
+
+    .pane iframe {
+      height: 100%;
+      aspect-ratio: 16 / 9;
+      max-width: 100%;
+      max-height: 100%;
+      border: 0;
+      background: #000;
+    }
+  </style>
+</head>
+<body>
+  <main class="split">
+    <section class="pane">
+      <iframe
+        src="https://www.youtube.com/embed/_rJ4EYbWpT4"
+        title="YouTube video 1"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        allowfullscreen></iframe>
+    </section>
+
+    <div class="divider" role="separator"></div>
+
+    <section class="pane">
+      <iframe
+        src="https://www.youtube.com/embed/a3t3d2wa9EY"
+        title="YouTube video 2"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        allowfullscreen></iframe>
+    </section>
+  </main>
+</body>
+</html>
