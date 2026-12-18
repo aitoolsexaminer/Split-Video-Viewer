@@ -139,7 +139,24 @@
     .msg span { max-width: 380px; }
     .msg.error svg { color: #ffb020; opacity: 1; }
 
+    /* fullscreen overlay controls */
+    .fs-ctrl {
+      display: none; position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 5;
+      gap: 6px; padding: 4px; background: rgba(12,12,14,.82); border: 1px solid var(--line);
+      border-radius: 10px; backdrop-filter: blur(6px); opacity: .5; transition: opacity .15s;
+    }
+    .fs-ctrl:hover, .fs-ctrl:focus-within { opacity: 1; }
+    .stage:fullscreen .fs-ctrl { display: flex; }
+    .fs-ctrl button { height: 28px; }
+    .toast {
+      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20;
+      max-width: min(420px, 90vw); padding: 9px 14px; border-radius: 9px; text-align: center;
+      background: var(--surface-2); border: 1px solid var(--line); color: var(--text);
+      box-shadow: 0 8px 30px rgba(0,0,0,.6);
+    }
+
     @media (max-width: 720px) {
+      .segmented kbd { display: none; }
       .toolbar { grid-template-columns: 1fr auto; }
       .brand small, .actions kbd { display: none; }
       .toolbar .actions { grid-column: 2; grid-row: 1; }
@@ -158,6 +175,7 @@
     <symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.01"/></symbol>
     <symbol id="i-hsplit" viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="13" height="13" rx="2"/><path d="M1.5 8h13"/></symbol>
     <symbol id="i-vsplit" viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="13" height="13" rx="2"/><path d="M8 1.5v13"/></symbol>
+    <symbol id="i-pip" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><rect x="8" y="8" width="5" height="3.5" rx=".8"/></symbol>
     <symbol id="i-swap" viewBox="0 0 16 16"><path d="M3 5.5h10M10.5 3l2.5 2.5-2.5 2.5M13 10.5H3M5.5 8L3 10.5 5.5 13"/></symbol>
   </svg>
 
@@ -169,11 +187,12 @@
       </div>
 
       <div class="segmented" role="group" aria-label="Layout">
-        <button id="btn-h" aria-pressed="true" title="Horizontal split: windows stacked"><svg><use href="#i-hsplit"/></svg>Horizontal</button>
-        <button id="btn-v" aria-pressed="false" title="Vertical split: windows side by side"><svg><use href="#i-vsplit"/></svg>Vertical</button>
+        <button id="btn-h" aria-pressed="true" title="Horizontal split: windows stacked (H)"><svg><use href="#i-hsplit"/></svg>Horizontal <kbd>H</kbd></button>
+        <button id="btn-v" aria-pressed="false" title="Vertical split: windows side by side (V)"><svg><use href="#i-vsplit"/></svg>Vertical <kbd>V</kbd></button>
       </div>
 
       <div class="actions">
+        <button id="toggle" title="Toggle layout (L)"><svg><use href="#i-vsplit"/></svg>Toggle <kbd>L</kbd></button>
         <button id="swap" title="Swap windows (S)"><svg><use href="#i-swap"/></svg>Swap <kbd>S</kbd></button>
       </div>
     </header>
@@ -184,14 +203,18 @@
           <div class="tag">A</div>
           <label class="field">
             <svg><use href="#i-link"/></svg>
-            <input type="text" placeholder="Paste a YouTube or .m3u8 link" aria-label="Link for window A" spellcheck="false">
+            <input type="text" placeholder="Paste a YouTube or .m3u8 link" aria-label="Link for window A" spellcheck="false"
+                   value="https://www.youtube.com/watch?v=_rJ4EYbWpT4">
             <button class="x" title="Clear" aria-label="Clear window A"><svg><use href="#i-x"/></svg></button>
           </label>
           <span class="chip"></span>
           <button class="primary go">Load</button>
           <button class="icon fs" title="Fullscreen" aria-label="Fullscreen window A"><svg><use href="#i-full"/></svg></button>
         </div>
-        <div class="stage"></div>
+        <div class="stage"><div class="fs-ctrl">
+          <button class="pip" title="Picture in picture (P)"><svg><use href="#i-pip"/></svg>Picture in picture <kbd>P</kbd></button>
+          <button class="exit-fs" title="Exit fullscreen (Esc)"><svg><use href="#i-x"/></svg>Exit</button>
+        </div></div>
       </section>
 
       <div class="divider" id="divider" role="separator" title="Drag to resize, double-click to reset"></div>
@@ -201,14 +224,18 @@
           <div class="tag">B</div>
           <label class="field">
             <svg><use href="#i-link"/></svg>
-            <input type="text" placeholder="Paste a YouTube or .m3u8 link" aria-label="Link for window B" spellcheck="false">
+            <input type="text" placeholder="Paste a YouTube or .m3u8 link" aria-label="Link for window B" spellcheck="false"
+                   value="https://www.youtube.com/watch?v=a3t3d2wa9EY">
             <button class="x" title="Clear" aria-label="Clear window B"><svg><use href="#i-x"/></svg></button>
           </label>
           <span class="chip"></span>
           <button class="primary go">Load</button>
           <button class="icon fs" title="Fullscreen" aria-label="Fullscreen window B"><svg><use href="#i-full"/></svg></button>
         </div>
-        <div class="stage"></div>
+        <div class="stage"><div class="fs-ctrl">
+          <button class="pip" title="Picture in picture (P)"><svg><use href="#i-pip"/></svg>Picture in picture <kbd>P</kbd></button>
+          <button class="exit-fs" title="Exit fullscreen (Esc)"><svg><use href="#i-x"/></svg>Exit</button>
+        </div></div>
       </section>
     </main>
   </div>
@@ -265,9 +292,43 @@
     }
 
     /* ---------- stage helpers ---------- */
+    function clearStage(stage) {
+      [...stage.children].forEach(c => { if (!c.classList.contains('fs-ctrl')) c.remove(); });
+    }
+    function toast(text) {
+      const t = document.createElement('div');
+      t.className = 'toast'; t.textContent = text;
+      (document.fullscreenElement || document.body).appendChild(t);
+      setTimeout(() => t.remove(), 3500);
+    }
+    async function togglePip(i) {
+      const stage = panes[i].querySelector('.stage');
+      const video = stage.querySelector('video');
+      if (video) { // HLS: native picture-in-picture
+        try {
+          if (document.pictureInPictureElement === video) await document.exitPictureInPicture();
+          else await video.requestPictureInPicture();
+        } catch (e) { toast('Picture-in-picture is not available for this stream.'); }
+        return;
+      }
+      const frame = stage.querySelector('iframe');
+      if (!frame) { toast('Load a video first to use picture-in-picture.'); return; }
+      if (!('documentPictureInPicture' in window)) {
+        toast('YouTube picture-in-picture needs a Chromium browser (Chrome, Edge). Try the YouTube player menu instead.');
+        return;
+      }
+      try { // YouTube: move the player into a floating window (it restarts the video)
+        const w = await documentPictureInPicture.requestWindow({ width: 480, height: 270 });
+        w.document.body.style.cssText = 'margin:0;background:#000;height:100vh';
+        frame.style.cssText = 'display:block;width:100%;height:100%;border:0';
+        w.document.body.append(frame);
+        w.addEventListener('pagehide', () => { frame.style.cssText = ''; stage.prepend(frame); });
+        if (document.fullscreenElement) document.exitFullscreen();
+      } catch (e) { toast('Could not open picture-in-picture.'); }
+    }
     function showMsg(i, icon, title, text, isError) {
       const stage = panes[i].querySelector('.stage');
-      stage.innerHTML = '';
+      clearStage(stage);
       const d = document.createElement('div');
       d.className = 'msg' + (isError ? ' error' : '');
       d.innerHTML = '<svg><use href="#' + icon + '"/></svg>';
@@ -283,7 +344,7 @@
     }
     function clearPane(i) {
       if (players[i]) { players[i].destroy(); players[i] = null; }
-      panes[i].querySelector('.stage').innerHTML = '';
+      clearStage(panes[i].querySelector('.stage'));
       setChip(i, '');
     }
 
@@ -347,6 +408,8 @@
       const input = pane.querySelector('input');
       pane.querySelector('.go').onclick = () => load(i);
       pane.querySelector('.x').onclick = e => { e.preventDefault(); input.value = ''; load(i); input.focus(); };
+      pane.querySelector('.pip').onclick = () => togglePip(i);
+      pane.querySelector('.exit-fs').onclick = () => document.exitFullscreen();
       pane.querySelector('.fs').onclick = () => {
         const el = pane.querySelector('.stage');
         if (el.requestFullscreen) el.requestFullscreen();
@@ -362,10 +425,17 @@
       load(0); load(1);
     }
     document.getElementById('swap').onclick = swap;
+    document.getElementById('toggle').onclick = () => setLayout(split.dataset.layout === 'h' ? 'v' : 'h');
     document.addEventListener('keydown', e => {
       if (/input|textarea/i.test(document.activeElement.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if (k === 'l') setLayout(split.dataset.layout === 'h' ? 'v' : 'h');
+      if (k === 'h') setLayout('h');
+      if (k === 'v') setLayout('v');
+      if (k === 'p') {
+        const fi = panes.findIndex(p => p.querySelector('.stage') === document.fullscreenElement);
+        if (fi > -1) togglePip(fi);
+      }
       if (k === 's') swap();
     });
 
