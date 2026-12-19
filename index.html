@@ -138,6 +138,12 @@
     .msg strong { color: var(--text); font-weight: 600; font-size: 14px; }
     .msg span { max-width: 380px; }
     .msg.error svg { color: #ffb020; opacity: 1; }
+    .msg a { color: var(--text); border-bottom: 1px solid var(--muted); text-decoration: none; margin-top: 4px; }
+    .msg a:hover { border-color: var(--accent); }
+    .notice {
+      padding: 8px 14px; background: #2a1f05; color: #ffd27a; border-bottom: 1px solid #4a3a10; font-size: 12px;
+    }
+    .notice code { background: rgba(255,255,255,.08); padding: 1px 5px; border-radius: 4px; font-family: ui-monospace, Menlo, Consolas, monospace; }
 
     /* fullscreen overlay controls */
     .fs-ctrl {
@@ -197,6 +203,11 @@
       </div>
     </header>
 
+    <div class="notice" id="notice" hidden>
+      Opened as a local file: YouTube may show <b>Error 153</b> and YouTube picture-in-picture is unavailable.
+      Run <code>python3 -m http.server 8000</code> in this folder, then open <code>http://localhost:8000/video-split-pro.html</code>.
+    </div>
+
     <main class="split" id="split" data-layout="h">
       <section class="pane" data-i="0">
         <div class="pane-bar">
@@ -209,6 +220,7 @@
           </label>
           <span class="chip"></span>
           <button class="primary go">Load</button>
+          <button class="icon pip-top" title="Picture in picture (P)" aria-label="Picture in picture window A"><svg><use href="#i-pip"/></svg></button>
           <button class="icon fs" title="Fullscreen" aria-label="Fullscreen window A"><svg><use href="#i-full"/></svg></button>
         </div>
         <div class="stage"><div class="fs-ctrl">
@@ -230,6 +242,7 @@
           </label>
           <span class="chip"></span>
           <button class="primary go">Load</button>
+          <button class="icon pip-top" title="Picture in picture (P)" aria-label="Picture in picture window B"><svg><use href="#i-pip"/></svg></button>
           <button class="icon fs" title="Fullscreen" aria-label="Fullscreen window B"><svg><use href="#i-full"/></svg></button>
         </div>
         <div class="stage"><div class="fs-ctrl">
@@ -291,6 +304,42 @@
       return { type: 'unknown' };
     }
 
+    /* ---------- YouTube error detection ---------- */
+    const tokens = [0, 0];
+    let ytApi = null;
+    function loadYtApi() {
+      if (window.YT && YT.Player) return Promise.resolve(true);
+      if (!ytApi) ytApi = new Promise(res => {
+        window.onYouTubeIframeAPIReady = () => res(true);
+        const s = document.createElement('script');
+        s.src = 'https://www.youtube.com/iframe_api';
+        s.onerror = () => res(false);
+        document.head.appendChild(s);
+      });
+      return ytApi;
+    }
+    const YT_ERRORS = {
+      2: 'The video link looks invalid.',
+      5: 'YouTube had a playback problem. Try loading it again.',
+      100: 'This video was not found or is private.',
+      101: 'The video owner has disabled playback on other websites.',
+      150: 'The video owner has disabled playback on other websites.',
+      153: 'YouTube could not verify this page. Serve it over http://localhost (not as a local file).'
+    };
+    function watchYouTube(i, frame, id, token) {
+      loadYtApi().then(ok => {
+        if (!ok || tokens[i] !== token || !frame.isConnected) return;
+        const player = new YT.Player(frame, { events: { onError: e => {
+          if (tokens[i] !== token) return;
+          clearPane(i);
+          setChip(i, 'error', 'Error');
+          showMsg(i, 'i-alert', 'Video can\u2019t be played here (code ' + e.data + ')',
+                  YT_ERRORS[e.data] || 'YouTube reported an unknown error.', true, 'https://www.youtube.com/watch?v=' + id);
+        } } });
+        players[i] = { destroy() { try { player.destroy(); } catch (err) {} } };
+      });
+    }
+
     /* ---------- stage helpers ---------- */
     function clearStage(stage) {
       [...stage.children].forEach(c => { if (!c.classList.contains('fs-ctrl')) c.remove(); });
@@ -326,7 +375,7 @@
         if (document.fullscreenElement) document.exitFullscreen();
       } catch (e) { toast('Could not open picture-in-picture.'); }
     }
-    function showMsg(i, icon, title, text, isError) {
+    function showMsg(i, icon, title, text, isError, link) {
       const stage = panes[i].querySelector('.stage');
       clearStage(stage);
       const d = document.createElement('div');
@@ -335,6 +384,7 @@
       const s = document.createElement('strong'); s.textContent = title;
       const p = document.createElement('span'); p.textContent = text;
       d.append(s, p);
+      if (link) { const a = document.createElement('a'); a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open on YouTube ↗'; d.append(a); }
       stage.appendChild(d);
     }
     function setChip(i, kind, label) {
@@ -354,6 +404,7 @@
       const stage = pane.querySelector('.stage');
       const link = parseLink(pane.querySelector('input').value);
       clearPane(i);
+      tokens[i]++;
 
       if (!link) {
         showMsg(i, 'i-play', 'Nothing playing', 'Paste a YouTube link or an HLS (.m3u8) stream above and press Enter.');
@@ -361,14 +412,17 @@
       }
 
       if (link.type === 'youtube') {
+        const origin = location.protocol.startsWith('http') ? '&origin=' + encodeURIComponent(location.origin) : '';
         const f = document.createElement('iframe');
-        f.src = 'https://www.youtube.com/embed/' + link.id + '?rel=0';
+        f.src = 'https://www.youtube.com/embed/' + link.id + '?rel=0&enablejsapi=1' + origin;
         f.title = 'YouTube video';
         f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
         f.referrerPolicy = 'strict-origin-when-cross-origin';
-        f.allowFullscreen = true;
+        // no allowfullscreen on purpose: YouTube hides its own fullscreen button, so the
+        // page's Fullscreen button (which brings the picture-in-picture controls) is used
         stage.appendChild(f);
         setChip(i, 'youtube', 'YouTube');
+        watchYouTube(i, f, link.id, tokens[i]);
         return;
       }
 
@@ -409,13 +463,17 @@
       pane.querySelector('.go').onclick = () => load(i);
       pane.querySelector('.x').onclick = e => { e.preventDefault(); input.value = ''; load(i); input.focus(); };
       pane.querySelector('.pip').onclick = () => togglePip(i);
+      pane.querySelector('.pip-top').onclick = () => togglePip(i);
       pane.querySelector('.exit-fs').onclick = () => document.exitFullscreen();
       pane.querySelector('.fs').onclick = () => {
         const el = pane.querySelector('.stage');
         if (el.requestFullscreen) el.requestFullscreen();
       };
-      input.addEventListener('keydown', e => { if (e.key === 'Enter') load(i); });
-      input.addEventListener('paste', () => setTimeout(() => load(i), 0)); // load as soon as a link is pasted
+      input.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { load(i); input.blur(); }  // blur so shortcuts work right away
+        if (e.key === 'Escape') input.blur();
+      });
+      input.addEventListener('paste', () => setTimeout(() => { load(i); input.blur(); }, 0)); // load as soon as a link is pasted
     });
 
     /* ---------- swap + shortcuts ---------- */
@@ -427,19 +485,33 @@
     document.getElementById('swap').onclick = swap;
     document.getElementById('toggle').onclick = () => setLayout(split.dataset.layout === 'h' ? 'v' : 'h');
     document.addEventListener('keydown', e => {
-      if (/input|textarea/i.test(document.activeElement.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
-      const k = e.key.toLowerCase();
+      if (e.metaKey || e.ctrlKey) return;
+      const typing = /input|textarea/i.test(document.activeElement.tagName);
+      if (typing && !e.altKey) return;                 // Alt+key works even while typing in a link box
+      const k = e.altKey ? e.code.replace('Key', '').toLowerCase() : e.key.toLowerCase();
+      if (!['l', 'h', 'v', 's', 'p'].includes(k)) return;
+      e.preventDefault();
       if (k === 'l') setLayout(split.dataset.layout === 'h' ? 'v' : 'h');
       if (k === 'h') setLayout('h');
       if (k === 'v') setLayout('v');
+      if (k === 's') swap();
       if (k === 'p') {
         const fi = panes.findIndex(p => p.querySelector('.stage') === document.fullscreenElement);
-        if (fi > -1) togglePip(fi);
+        togglePip(fi > -1 ? fi : 0);
       }
-      if (k === 's') swap();
+    });
+
+    // After clicking inside a YouTube player the keyboard belongs to that iframe, which would
+    // swallow shortcuts. Hand focus back to the page (mouse use of the player is unaffected).
+    window.addEventListener('blur', () => {
+      setTimeout(() => {
+        const a = document.activeElement;
+        if (a && a.tagName === 'IFRAME' && !document.fullscreenElement) { a.blur(); window.focus(); }
+      }, 0);
     });
 
     /* ---------- init ---------- */
+    if (location.protocol === 'file:') document.getElementById('notice').hidden = false;
     let saved = null;
     try { saved = localStorage.getItem('sv-layout'); } catch (e) {}
     setLayout(saved === 'v' ? 'v' : 'h');
