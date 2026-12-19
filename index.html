@@ -13,7 +13,7 @@
       --text: #ececf0;
       --muted: #85858f;
       --accent: #ff4757;
-        --accent-soft: rgba(27, 17, 166, .16);
+      --accent-soft: rgba(255, 71, 87, .16);
       --yt: #ff3b3b;
       --hls: #3ea6ff;
       --radius: 0;
@@ -203,6 +203,13 @@
     .fs-ctrl button { height: 26px; }
     kbd { border-width: 1px; padding: 0 4px; font-size: 10px; }
     .notice { font-size: 11.5px; padding: 6px 12px; }
+    .start { position: fixed; inset: 0; z-index: 50; background: #000; display: flex; align-items: center; justify-content: center; text-align: center; }
+    .start[hidden] { display: none; }
+    .start-box { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(280px, 86vw); }
+    .start-box .logo { width: 34px; height: 34px; margin-bottom: 4px; }
+    .start-box h2 { margin: 0; font-size: 14px; font-weight: 650; text-transform: uppercase; letter-spacing: .16em; }
+    .start-box p { margin: 0 0 8px; color: var(--muted); }
+    .start-box button { width: 100%; height: 36px; }
   </style>
 </head>
 <body>
@@ -219,6 +226,15 @@
   </svg>
 
   <div class="app">
+    <div class="start" id="start">
+      <div class="start-box">
+        <div class="logo"><svg><use href="#i-hsplit"/></svg></div>
+        <h2>Split Video</h2>
+        <p>Watch two YouTube or HLS streams together.</p>
+        <button class="primary" id="start-fs"><svg><use href="#i-full"/></svg>Enter fullscreen</button>
+        <button id="start-skip">Continue in window</button>
+      </div>
+    </div>
     <header class="toolbar">
       <div class="brand">
         <div class="logo"><svg><use href="#i-hsplit"/></svg></div>
@@ -232,6 +248,7 @@
 
       <div class="actions">
         <button id="toggle" title="Toggle layout (L)"><svg><use href="#i-vsplit"/></svg>Toggle <kbd>L</kbd></button>
+        <button id="page-fs" title="Fullscreen page (F)"><svg><use href="#i-full"/></svg>Fullscreen <kbd>F</kbd></button>
         <button id="swap" title="Swap windows (S)"><svg><use href="#i-swap"/></svg>Swap <kbd>S</kbd></button>
       </div>
     </header>
@@ -396,13 +413,22 @@
     }
 
     /* ---------- stage helpers ---------- */
+    function stageFullscreen() { // the fullscreen element, only if it is one of the video windows
+      const el = document.fullscreenElement;
+      return el && el.classList.contains('stage') ? el : null;
+    }
+    function togglePageFs() {
+      if (stageFullscreen()) { document.exitFullscreen(); return; }
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+    }
     function clearStage(stage) {
       [...stage.children].forEach(c => { if (!c.classList.contains('fs-ctrl')) c.remove(); });
     }
     function toast(text) {
       const t = document.createElement('div');
       t.className = 'toast'; t.textContent = text;
-      (document.fullscreenElement || document.body).appendChild(t);
+      (stageFullscreen() || document.body).appendChild(t);
       setTimeout(() => t.remove(), 3500);
     }
     async function togglePip(i) {
@@ -447,7 +473,7 @@
         note.append(ns, nt);
         stage.appendChild(note);
         w.addEventListener('pagehide', () => { pipWins[i] = null; note.remove(); });
-        if (document.fullscreenElement) document.exitFullscreen();
+        if (stageFullscreen()) document.exitFullscreen();
       } catch (e) { toast('Could not open picture-in-picture.'); }
     }
     function showMsg(i, icon, title, text, isError, link) {
@@ -560,18 +586,24 @@
       setRatio(ratio);
     }
     document.getElementById('swap').onclick = swap;
+    document.getElementById('page-fs').onclick = togglePageFs;
+    const start = document.getElementById('start');
+    document.getElementById('start-fs').onclick = () => { start.hidden = true; togglePageFs(); };
+    document.getElementById('start-skip').onclick = () => { start.hidden = true; };
+    document.getElementById('start-fs').focus();
     document.getElementById('toggle').onclick = () => setLayout(split.dataset.layout === 'h' ? 'v' : 'h');
     document.addEventListener('keydown', e => {
       if (e.metaKey || e.ctrlKey) return;
       const typing = /input|textarea/i.test(document.activeElement.tagName);
       if (typing && !e.altKey) return;                 // Alt+key works even while typing in a link box
       const k = e.altKey ? e.code.replace('Key', '').toLowerCase() : e.key.toLowerCase();
-      if (!['l', 'h', 'v', 's', 'p'].includes(k)) return;
+      if (!['l', 'h', 'v', 's', 'p', 'f'].includes(k)) return;
       e.preventDefault();
       if (k === 'l') setLayout(split.dataset.layout === 'h' ? 'v' : 'h');
       if (k === 'h') setLayout('h');
       if (k === 'v') setLayout('v');
       if (k === 's') swap();
+      if (k === 'f') togglePageFs();
       if (k === 'p') {
         const fi = panes.findIndex(p => p.querySelector('.stage') === document.fullscreenElement);
         togglePip(fi > -1 ? fi : 0);
@@ -583,7 +615,7 @@
     window.addEventListener('blur', () => {
       setTimeout(() => {
         const a = document.activeElement;
-        if (a && a.tagName === 'IFRAME' && !document.fullscreenElement) { a.blur(); window.focus(); }
+        if (a && a.tagName === 'IFRAME' && !stageFullscreen()) { a.blur(); window.focus(); }
       }, 0);
     });
 
