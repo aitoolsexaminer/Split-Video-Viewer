@@ -13,10 +13,10 @@
       --text: #ececf0;
       --muted: #85858f;
       --accent: #ff4757;
-      --accent-soft: rgba(255, 71, 87, .16);
+        --accent-soft: rgba(27, 17, 166, .16);
       --yt: #ff3b3b;
       --hls: #3ea6ff;
-      --radius: 8px;
+      --radius: 0;
     }
     * { box-sizing: border-box; }
     html, body {
@@ -32,7 +32,7 @@
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       height: 32px; padding: 0 12px;
       background: var(--surface-2); color: var(--text);
-      border: 1px solid var(--line); border-radius: var(--radius);
+      border: 1px solid var(--line);
       font: inherit; font-weight: 500; cursor: pointer;
       transition: background .15s, border-color .15s, color .15s;
     }
@@ -50,24 +50,24 @@
     }
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: .02em; }
     .logo {
-      width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center;
-      background: linear-gradient(135deg, var(--accent), #ff8a5c); color: #fff;
+      width: 26px; height: 26px; display: grid; place-items: center;
+      background: var(--accent); color: #fff;
     }
     .logo svg { width: 15px; height: 15px; stroke-width: 2; }
     .brand small { color: var(--muted); font-weight: 400; letter-spacing: 0; }
 
     .segmented {
       display: inline-flex; padding: 3px; gap: 2px;
-      background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+      background: var(--bg); border: 1px solid var(--line);
     }
-    .segmented button { height: 28px; border: 0; background: transparent; color: var(--muted); border-radius: 7px; }
+    .segmented button { height: 28px; border: 0; background: transparent; color: var(--muted); }
     .segmented button:hover { color: var(--text); background: transparent; }
     .segmented button[aria-pressed="true"] { background: var(--surface-2); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
 
     .actions { display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
     kbd {
       font: 11px ui-monospace, Menlo, Consolas, monospace; color: var(--muted);
-      border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px;
+      border: 1px solid var(--line); border-bottom-width: 2px; padding: 0 5px;
     }
 
     /* ---------- split ---------- */
@@ -88,7 +88,7 @@
     .split[data-layout="v"] .divider::before { inset: 0 -5px; cursor: col-resize; }
     .divider::after {
       content: ""; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      background: var(--muted); border-radius: 3px; opacity: 0; transition: opacity .15s, background .15s;
+      background: var(--muted); opacity: 0; transition: opacity .15s, background .15s;
       pointer-events: none;
     }
     .split[data-layout="h"] .divider::after { width: 40px; height: 4px; }
@@ -99,32 +99,31 @@
     /* ---------- pane header ---------- */
     .pane-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--surface); border-bottom: 1px solid var(--line); }
     .tag {
-      width: 22px; height: 22px; flex: none; border-radius: 6px; display: grid; place-items: center;
+      width: 22px; height: 22px; flex: none; display: grid; place-items: center;
       font-size: 11px; font-weight: 700; color: var(--muted); background: var(--surface-2); border: 1px solid var(--line);
     }
     .field {
       position: relative; flex: 1; min-width: 0; display: flex; align-items: center;
-      background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius);
+      background: var(--bg); border: 1px solid var(--line);
       transition: border-color .15s, box-shadow .15s;
     }
-    .field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .field:focus-within { border-color: var(--accent); }
     .field > svg { margin-left: 10px; color: var(--muted); }
     .field input {
       flex: 1; min-width: 0; height: 30px; padding: 0 8px;
       background: transparent; border: 0; outline: 0; color: var(--text); font: inherit;
     }
     .field input::placeholder { color: #5d5d66; }
-    .field .x { width: 24px; height: 24px; margin-right: 3px; padding: 0; border: 0; background: transparent; color: var(--muted); border-radius: 5px; }
+    .field .x { width: 24px; height: 24px; margin-right: 3px; padding: 0; border: 0; background: transparent; color: var(--muted); }
     .field .x:hover { color: var(--text); background: var(--surface-2); }
     .field .x svg { width: 13px; height: 13px; }
 
     .chip {
-      display: none; align-items: center; gap: 6px; height: 24px; padding: 0 9px; flex: none;
-      border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .03em;
+      display: none; align-items: center; gap: 6px; height: 24px; padding: 0 9px; flex: none; font-size: 11px; font-weight: 600; letter-spacing: .03em;
       background: var(--surface-2); border: 1px solid var(--line); color: var(--muted);
     }
     .chip.show { display: inline-flex; }
-    .chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .chip::before { content: ""; width: 6px; height: 6px; background: currentColor; }
     .chip.youtube { color: var(--yt); }
     .chip.hls { color: var(--hls); }
     .chip.error { color: #ffb020; }
@@ -135,7 +134,7 @@
     .msg {
       position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: 10px; padding: 24px; text-align: center; color: var(--muted);
-      background: radial-gradient(ellipse at center, #111114 0%, #000 70%);
+      background: #050506;
     }
     .msg svg { width: 34px; height: 34px; stroke-width: 1.2; opacity: .7; }
     .msg strong { color: var(--text); font-weight: 600; font-size: 14px; }
@@ -146,22 +145,21 @@
     .notice {
       padding: 8px 14px; background: #2a1f05; color: #ffd27a; border-bottom: 1px solid #4a3a10; font-size: 12px;
     }
-    .notice code { background: rgba(255,255,255,.08); padding: 1px 5px; border-radius: 4px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+    .notice code { background: rgba(255,255,255,.08); padding: 1px 5px; font-family: ui-monospace, Menlo, Consolas, monospace; }
 
     /* fullscreen overlay controls */
     .fs-ctrl {
       display: none; position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 5;
-      gap: 6px; padding: 4px; background: rgba(12,12,14,.82); border: 1px solid var(--line);
-      border-radius: 10px; backdrop-filter: blur(6px); opacity: .5; transition: opacity .15s;
+      gap: 6px; padding: 4px; background: rgba(12,12,14,.82); border: 1px solid var(--line); opacity: .5; transition: opacity .15s;
     }
     .fs-ctrl:hover, .fs-ctrl:focus-within { opacity: 1; }
     .stage:fullscreen .fs-ctrl { display: flex; }
     .fs-ctrl button { height: 28px; }
     .toast {
       position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20;
-      max-width: min(420px, 90vw); padding: 9px 14px; border-radius: 9px; text-align: center;
+      max-width: min(420px, 90vw); padding: 9px 14px; text-align: center;
       background: var(--surface-2); border: 1px solid var(--line); color: var(--text);
-      box-shadow: 0 8px 30px rgba(0,0,0,.6);
+      
     }
 
     @media (max-width: 720px) {
@@ -173,6 +171,38 @@
       .segmented button { flex: 1; }
       .chip { display: none !important; }
     }
+
+    /* ---------- sleek, flat, square ---------- */
+    :root { --surface: #09090b; --surface-2: #111114; --line: #1f1f24; --muted: #7a7a85; }
+    * { border-radius: 0 !important; }
+    html, body { font-size: 12.5px; letter-spacing: .01em; }
+    .toolbar { padding: 6px 12px; }
+    .brand { font-size: 12px; text-transform: uppercase; letter-spacing: .14em; }
+    .brand small { text-transform: none; letter-spacing: .02em; }
+    .logo { width: 22px; height: 22px; }
+    button { height: 30px; background: transparent; font-size: 12px; letter-spacing: .03em; }
+    button:hover { background: var(--surface-2); border-color: #4a4a54; }
+    button.primary { background: var(--accent); border-color: var(--accent); }
+    button.primary:hover { background: #ff6573; border-color: #ff6573; filter: none; }
+    button.icon { width: 30px; }
+    .segmented { padding: 0; gap: 0; background: transparent; border: 0; border-bottom: 1px solid var(--line); }
+    .segmented button { height: 32px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 0 14px; }
+    .segmented button:hover { background: transparent; color: var(--text); }
+    .segmented button[aria-pressed="true"] { background: transparent; box-shadow: none; color: #fff; border-bottom-color: var(--accent); }
+    .pane-bar { padding: 6px 8px; gap: 6px; }
+    .tag { width: 20px; height: 20px; background: transparent; color: var(--accent); border-color: var(--accent); font-size: 10px; }
+    .field { background: #000; }
+    .field input { height: 28px; }
+    .field .x:hover { background: transparent; color: var(--accent); }
+    .chip { height: 20px; padding: 0 8px; font-size: 10px; text-transform: uppercase; letter-spacing: .1em; background: transparent; }
+    .chip::before { width: 5px; height: 5px; }
+    .divider::after { background: var(--muted); }
+    .msg svg { opacity: .5; }
+    .msg strong { font-size: 13px; letter-spacing: .02em; }
+    .fs-ctrl { background: rgba(0,0,0,.88); border-color: #2a2a30; }
+    .fs-ctrl button { height: 26px; }
+    kbd { border-width: 1px; padding: 0 4px; font-size: 10px; }
+    .notice { font-size: 11.5px; padding: 6px 12px; }
   </style>
 </head>
 <body>
@@ -217,7 +247,8 @@
           <div class="tag">A</div>
           <label class="field">
             <svg><use href="#i-link"/></svg>
-            <input type="text" placeholder="Paste a YouTube or .m3u8 link" aria-label="Link for window A" spellcheck="false">
+            <input type="text" placeholder="Paste a YouTube or .m3u8 link" aria-label="Link for window A" spellcheck="false"
+                   value="https://www.youtube.com/watch?v=_rJ4EYbWpT4">
             <button class="x" title="Clear" aria-label="Clear window A"><svg><use href="#i-x"/></svg></button>
           </label>
           <span class="chip"></span>
@@ -238,7 +269,8 @@
           <div class="tag">B</div>
           <label class="field">
             <svg><use href="#i-link"/></svg>
-            <input type="text" placeholder="Paste a YouTube or .m3u8 link" aria-label="Link for window B" spellcheck="false">
+            <input type="text" placeholder="Paste a YouTube or .m3u8 link" aria-label="Link for window B" spellcheck="false"
+                   value="https://www.youtube.com/watch?v=a3t3d2wa9EY">
             <button class="x" title="Clear" aria-label="Clear window B"><svg><use href="#i-x"/></svg></button>
           </label>
           <span class="chip"></span>
