@@ -77,6 +77,9 @@
     .split.dragging { user-select: none; }
     .split.dragging iframe, .split.dragging video { pointer-events: none; }
 
+    .pane[data-i="0"] { order: 0; }
+    .pane[data-i="1"] { order: 2; }
+    .divider { order: 1; }
     .pane { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 
     .divider { position: relative; flex: 0 0 1px; background: var(--line); z-index: 2; transition: background .15s; }
@@ -214,7 +217,8 @@
           <div class="tag">A</div>
           <label class="field">
             <svg><use href="#i-link"/></svg>
-            <input type="text" placeholder="Paste a YouTube or .m3u8 link" aria-label="Link for window A" spellcheck="false">
+            <input type="text" placeholder="Paste a YouTube or .m3u8 link" aria-label="Link for window A" spellcheck="false"
+                   value="https://www.youtube.com/watch?v=_rJ4EYbWpT4">
             <button class="x" title="Clear" aria-label="Clear window A"><svg><use href="#i-x"/></svg></button>
           </label>
           <span class="chip"></span>
@@ -235,7 +239,8 @@
           <div class="tag">B</div>
           <label class="field">
             <svg><use href="#i-link"/></svg>
-            <input type="text" placeholder="Paste a YouTube or .m3u8 link" aria-label="Link for window B" spellcheck="false">
+            <input type="text" placeholder="Paste a YouTube or .m3u8 link" aria-label="Link for window B" spellcheck="false"
+                   value="https://www.youtube.com/watch?v=a3t3d2wa9EY">
             <button class="x" title="Clear" aria-label="Clear window B"><svg><use href="#i-x"/></svg></button>
           </label>
           <span class="chip"></span>
@@ -253,15 +258,38 @@
 
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
   <script>
+    // Picture-in-picture mode: this page loaded inside the floating window shows only the player.
+    (function () {
+      const m = location.hash.match(/^#pip=([\w-]{11})(?:&t=(\d+))?/);
+      if (!m) return;
+      window.__PIP__ = true;
+      document.querySelector('.app').remove();
+      const f = document.createElement('iframe');
+      f.src = 'https://www.youtube.com/embed/' + m[1] + '?autoplay=1&rel=0&start=' + (m[2] || 0) +
+              '&origin=' + encodeURIComponent(location.origin);
+      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      f.allowFullscreen = true;
+      f.referrerPolicy = 'strict-origin-when-cross-origin';
+      f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;background:#000';
+      document.body.appendChild(f);
+    })();
+  </script>
+  <script>
+  if (!window.__PIP__) {
     const split = document.getElementById('split');
     const divider = document.getElementById('divider');
     const panes = [...document.querySelectorAll('.pane')];
     const players = [null, null];
+    const pipWins = [null, null];   // open picture-in-picture windows
+    const ytPlayers = [null, null]; // YouTube API handles (for current time / pause)
+    let swapped = false, ratio = 0.5;
 
     /* ---------- layout ---------- */
     function setRatio(r) {
-      panes[0].style.flexGrow = r;
-      panes[1].style.flexGrow = 1 - r;
+      ratio = r;
+      const [first, second] = swapped ? [panes[1], panes[0]] : [panes[0], panes[1]];
+      first.style.flexGrow = r;
+      second.style.flexGrow = 1 - r;
     }
     function setLayout(l) {
       split.dataset.layout = l;
@@ -334,6 +362,7 @@
           showMsg(i, 'i-alert', 'Video can\u2019t be played here (code ' + e.data + ')',
                   YT_ERRORS[e.data] || 'YouTube reported an unknown error.', true, 'https://www.youtube.com/watch?v=' + id);
         } } });
+        ytPlayers[i] = player;
         players[i] = { destroy() { try { player.destroy(); } catch (err) {} } };
       });
     }
@@ -358,18 +387,38 @@
         } catch (e) { toast('Picture-in-picture is not available for this stream.'); }
         return;
       }
+      if (pipWins[i]) { pipWins[i].close(); return; } // already floating: bring it back
       const frame = stage.querySelector('iframe');
       if (!frame) { toast('Load a video first to use picture-in-picture.'); return; }
       if (!('documentPictureInPicture' in window)) {
         toast('YouTube picture-in-picture needs a Chromium browser (Chrome, Edge). Try the YouTube player menu instead.');
         return;
       }
-      try { // YouTube: move the player into a floating window (it restarts the video)
+      if (!location.protocol.startsWith('http')) {
+        toast('YouTube picture-in-picture needs this page served over http://localhost (see the notice at the top).');
+        return;
+      }
+      const id = (frame.src.match(/embed\/([\w-]{11})/) || [])[1];
+      let t = 0;
+      try { t = Math.floor(ytPlayers[i].getCurrentTime()) || 0; ytPlayers[i].pauseVideo(); } catch (e) {}
+      try {
         const w = await documentPictureInPicture.requestWindow({ width: 480, height: 270 });
-        w.document.body.style.cssText = 'margin:0;background:#000;height:100vh';
-        frame.style.cssText = 'display:block;width:100%;height:100%;border:0';
-        w.document.body.append(frame);
-        w.addEventListener('pagehide', () => { frame.style.cssText = ''; stage.prepend(frame); });
+        w.document.body.style.cssText = 'margin:0;background:#000;height:100vh;overflow:hidden';
+        // The floating window has no web address, so YouTube would get no referrer (Error 153).
+        // Load this page's own URL in a frame instead; it renders just the player (see #pip= below).
+        const pf = w.document.createElement('iframe');
+        pf.src = location.href.split('#')[0] + '#pip=' + id + '&t=' + t;
+        pf.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+        pf.style.cssText = 'border:0;width:100%;height:100%;display:block';
+        w.document.body.append(pf);
+        pipWins[i] = w;
+        const note = document.createElement('div');
+        note.className = 'msg'; note.innerHTML = '<svg><use href="#i-pip"/></svg>';
+        const ns = document.createElement('strong'); ns.textContent = 'Playing in picture-in-picture';
+        const nt = document.createElement('span'); nt.textContent = 'Close the floating window to bring it back here.';
+        note.append(ns, nt);
+        stage.appendChild(note);
+        w.addEventListener('pagehide', () => { pipWins[i] = null; note.remove(); });
         if (document.fullscreenElement) document.exitFullscreen();
       } catch (e) { toast('Could not open picture-in-picture.'); }
     }
@@ -392,6 +441,7 @@
     }
     function clearPane(i) {
       if (players[i]) { players[i].destroy(); players[i] = null; }
+      ytPlayers[i] = null;
       clearStage(panes[i].querySelector('.stage'));
       setChip(i, '');
     }
@@ -475,10 +525,11 @@
     });
 
     /* ---------- swap + shortcuts ---------- */
-    function swap() {
-      const a = panes[0].querySelector('input'), b = panes[1].querySelector('input');
-      [a.value, b.value] = [b.value, a.value];
-      load(0); load(1);
+    function swap() { // reorder the windows visually; the players are never moved or reloaded
+      swapped = !swapped;
+      panes[0].style.order = swapped ? 2 : 0;
+      panes[1].style.order = swapped ? 0 : 2;
+      setRatio(ratio);
     }
     document.getElementById('swap').onclick = swap;
     document.getElementById('toggle').onclick = () => setLayout(split.dataset.layout === 'h' ? 'v' : 'h');
@@ -514,6 +565,7 @@
     try { saved = localStorage.getItem('sv-layout'); } catch (e) {}
     setLayout(saved === 'v' ? 'v' : 'h');
     load(0); load(1);
+  }
   </script>
 </body>
 </html>
